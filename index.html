@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CAREER-FIT 데모 V10</title>
+    <title>CAREER-FIT 데모 V11</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -660,8 +660,8 @@
         // ===================== v10: 통합 첫 페이지 (앱) =====================
         function CommonIntro({ choose }) {
             const SIDES = [
-                ['business', 'fa-building', '기업', '검증된 글로벌 인재를 채용하세요', ['AI 니즈 진단으로 꼭 필요한 인력만', '전 세계 검증 인재 추천', '계약·급여·관리까지 한 곳에서'], '기업으로 시작하기', 'bg-black text-white'],
-                ['talent', 'fa-user', '구직자', '국경 없이 일할 기회를 찾으세요', ['원격 공고 지원·회사에 직접 제안', '실무 퀘스트로 실력 증명', '급여는 미리 예치되어 정해진 날 지급'], '일자리 찾기', 'bg-[#E53935] text-white']
+                ['business', 'fa-building', '기업', '검증된 글로벌 인재 채용', '기업으로 시작하기', 'bg-black text-white'],
+                ['talent', 'fa-user', '구직자', '국경 없이 일할 기회', '일자리 찾기', 'bg-[#E53935] text-white']
             ];
             return (
                 <div className="px-5 pt-10 pb-8">
@@ -669,13 +669,13 @@
                     <p className="text-xs font-bold text-[#E53935] mb-2">미국 본사 · 글로벌 AI 인력 설계·채용 플랫폼</p>
                     <h1 className="text-3xl font-black leading-tight mb-3">AI가 할 일은 AI에게,<br />사람이 할 일은<br />전 세계 인재에게.</h1>
                     <p className="text-sm text-gray-600 mb-6">기업은 꼭 필요한 인재를 안전하게 채용하고, 인재는 어디서든 전 세계 기업과 일합니다.</p>
-                    <div className="space-y-3 mb-8">
-                        {SIDES.map(([key, icon, who, title, points, cta, color]) => (
-                            <div key={key} className="rounded-3xl border border-gray-200 p-5">
-                                <p className="text-xs font-bold text-gray-400 mb-1"><i className={`fa-solid ${icon} mr-1`}></i>{who}</p>
-                                <p className="text-lg font-black mb-3">{title}</p>
-                                <ul className="space-y-1.5 mb-4">{points.map(pt => <li key={pt} className="text-xs text-gray-700"><i className="fa-solid fa-check text-green-600 mr-2"></i>{pt}</li>)}</ul>
-                                <button onClick={() => choose(key)} className={`w-full py-3.5 rounded-2xl font-bold text-sm ${color}`}>{cta} →</button>
+                    <div className="grid grid-cols-2 gap-3 mb-8">
+                        {SIDES.map(([key, icon, who, line, cta, color]) => (
+                            <div key={key} className="rounded-3xl border border-gray-200 p-4 flex flex-col">
+                                <i className={`fa-solid ${icon} text-2xl mb-3`}></i>
+                                <p className="font-black">{who}</p>
+                                <p className="text-xs text-gray-500 mb-4 flex-1">{line}</p>
+                                <button onClick={() => choose(key)} className={`w-full py-3 rounded-2xl font-bold text-[13px] ${color}`}>{cta}</button>
                             </div>
                         ))}
                     </div>
