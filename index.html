@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CAREER-FIT 데모 V8</title>
+    <title>CAREER-FIT 데모 V10</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -83,14 +83,14 @@
         // ===================== 유틸 =====================
         const loadState = (key, fallback) => {
             try {
-                const saved = localStorage.getItem('cf8_' + key);
+                const saved = localStorage.getItem('cf10_' + key);
                 return saved ? JSON.parse(saved) : fallback;
             } catch (e) {
                 return fallback;
             }
         };
         const saveState = (key, value) => {
-            try { localStorage.setItem('cf8_' + key, JSON.stringify(value)); } catch (e) {}
+            try { localStorage.setItem('cf10_' + key, JSON.stringify(value)); } catch (e) {}
         };
         const usePersisted = (key, fallback) => {
             const [value, setValue] = useState(() => loadState(key, fallback));
@@ -139,6 +139,9 @@
             const [talentFilter, setTalentFilter] = useState(null);
             const [companyProfile, setCompanyProfile] = usePersisted('company', EMPTY_COMPANY);
             const [authMode, setAuthMode] = useState('login');
+            const [entry, setEntry] = usePersisted('entry', 'intro'); // intro | talent | business
+            const [jobs, setJobs] = usePersisted('jobs', GLOBAL_JOBS);
+            const [proposals, setProposals] = usePersisted('proposals', MOCK_PROPOSALS);
 
             const showToast = (message) => {
                 setToast(message);
@@ -153,41 +156,58 @@
                 role, setRole, profile, setProfile, shorts, setShorts, quests, setQuests, saved, setSaved,
                 submissions, setSubmissions, applications, setApplications,
                 notifications, setNotifications, showToast, requireAuth, notify, setTab, questFilter, setQuestFilter,
-                hires, setHires, certs, setCerts, talentFilter, setTalentFilter, companyProfile, setCompanyProfile
+                hires, setHires, certs, setCerts, talentFilter, setTalentFilter, companyProfile, setCompanyProfile, setEntry, jobs, setJobs, proposals, setProposals
             };
 
             const resetDemo = () => {
-                try { Object.keys(localStorage).filter(k => k.startsWith('cf8_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+                try { Object.keys(localStorage).filter(k => k.startsWith('cf10_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
                 window.location.reload();
             };
 
-            if (role === 'employer') return <EmployerPortal store={store} resetDemo={resetDemo} />;
+            const toastEl = toast && (
+                <div className="absolute top-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-full shadow-lg z-[200] flex items-center gap-2 slide-up max-w-[90%]">
+                    <i className="fa-solid fa-circle-check text-green-400"></i>
+                    <span className="text-sm font-medium">{toast}</span>
+                </div>
+            );
+            // 모든 화면을 같은 휴대폰 틀 안에 그림 (컴포넌트가 아닌 함수라 다시 그려도 화면 상태 유지)
+            const phone = (children) => (
+                <div className="w-full sm:max-w-[400px] h-[100dvh] sm:h-[820px] bg-black relative overflow-hidden shadow-2xl sm:rounded-[40px] sm:border-[10px] border-black flex flex-col">
+                    {children}{toastEl}
+                </div>
+            );
+            if (role === 'employer') return phone(<EmployerApp store={store} resetDemo={resetDemo} />);
+            if (entry === 'intro') return phone(<div className="flex-1 overflow-y-auto no-scrollbar bg-white text-black"><CommonIntro choose={(e) => { setTab('feed'); setEntry(e); }} /></div>);
+            if (entry === 'business') return phone(
+                <div className="flex-1 overflow-hidden relative bg-white text-black">
+                    <BizLanding onStart={() => setShowAuth(true)} onBack={() => setEntry('intro')} />
+                    {showAuth && <AuthModal store={store} initialMode="employer" modes={['employer']} close={() => setShowAuth(false)} />}
+                </div>
+            );
 
             const NAV = [
                 { key: 'feed', icon: 'fa-play', label: '피드' },
+                { key: 'companies', icon: 'fa-building', label: '회사 찾기' },
                 { key: 'quests', icon: 'fa-puzzle-piece', label: '퀘스트' },
-                { key: 'remote', icon: 'fa-globe', label: '원격근무' },
-                { key: 'biz', icon: 'fa-building', label: '기업' },
                 { key: 'record', icon: 'fa-award', label: '내 기록', auth: true },
                 { key: 'my', icon: 'fa-user', label: '마이', auth: true }
             ];
             const unread = notifications.filter(n => !n.read).length;
 
-            return (
-                <div className="w-full sm:max-w-[400px] h-[100dvh] sm:h-[820px] bg-black relative overflow-hidden shadow-2xl sm:rounded-[40px] sm:border-[10px] border-black flex flex-col">
+            return phone(
+                <>
                     <div className="flex-1 overflow-hidden relative bg-white text-black">
                         {tab === 'feed' && <ShortsFeed store={store} />}
                         {tab === 'quests' && <QuestsView store={store} />}
                         {tab === 'record' && <RecordView store={store} />}
-                        {tab === 'remote' && <RemoteView store={store} />}
-                        {tab === 'biz' && <BizLanding onStart={() => { setAuthMode('employer'); setShowAuth(true); }} />}
+                        {tab === 'companies' && <CompanyFinder store={store} />}
                         {tab === 'my' && <MyPage store={store} resetDemo={resetDemo} />}
                     </div>
 
                     <nav className="h-[72px] bg-white border-t border-gray-200 flex justify-around items-center px-1 pb-2 z-40">
                         {NAV.map(n => (
                             <button key={n.key} onClick={() => n.auth ? requireAuth(() => setTab(n.key)) : setTab(n.key)}
-                                className={`relative flex flex-col items-center justify-center w-14 h-full space-y-1 ${tab === n.key ? 'text-black' : 'text-gray-400'}`}>
+                                className={`relative flex flex-col items-center justify-center w-16 h-full space-y-1 ${tab === n.key ? 'text-black' : 'text-gray-400'}`}>
                                 <i className={`fa-solid ${n.icon} text-xl`}></i>
                                 <span className="text-[10px] font-bold">{n.label}</span>
                                 {n.key === 'my' && unread > 0 && <span className="absolute top-3 right-4 w-2 h-2 bg-[#E53935] rounded-full"></span>}
@@ -195,19 +215,13 @@
                         ))}
                     </nav>
 
-                    {toast && (
-                        <div className="absolute top-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-full shadow-lg z-[200] flex items-center gap-2 slide-up max-w-[90%]">
-                            <i className="fa-solid fa-circle-check text-green-400"></i>
-                            <span className="text-sm font-medium">{toast}</span>
-                        </div>
-                    )}
-                    {showAuth && <AuthModal store={store} initialMode={authMode} close={() => { setShowAuth(false); setAuthMode('login'); }} />}
-                </div>
+                    {showAuth && <AuthModal store={store} modes={['login', 'signup']} close={() => setShowAuth(false)} />}
+                </>
             );
         }
 
         // ===================== 로그인 =====================
-        function AuthModal({ store, close, initialMode }) {
+        function AuthModal({ store, close, initialMode, modes = ['login', 'signup', 'employer'] }) {
             const { setRole, setProfile, profile, showToast } = store;
             const [mode, setMode] = useState(initialMode || 'login'); // login | signup | employer
             const [agree, setAgree] = useState({ terms: false, privacy: false, marketing: false });
@@ -253,7 +267,7 @@
                     <div className="bg-white w-full max-h-[90%] rounded-t-[28px] p-6 slide-up flex flex-col">
                         <div className="flex justify-between items-center mb-5">
                             <div className="flex gap-4">
-                                {[['login', '로그인'], ['signup', '회원가입'], ['employer', '기업']].map(([k, label]) => (
+                                {[['login', '로그인'], ['signup', '회원가입'], ['employer', '기업 로그인']].filter(([k]) => modes.includes(k)).map(([k, label]) => (
                                     <button key={k} onClick={() => setMode(k)} className={`font-black text-lg pb-1 ${mode === k ? 'text-black border-b-2 border-black' : 'text-gray-300'}`}>{label}</button>
                                 ))}
                             </div>
@@ -262,7 +276,7 @@
                         <div className="overflow-y-auto no-scrollbar space-y-4 pb-4">
                             {mode === 'employer' ? (
                                 <form onSubmit={employerSubmit} className="space-y-3">
-                                    <p className="text-sm text-gray-500">사업자 인증을 거친 기업만 퀘스트와 공고를 등록할 수 있습니다. <button type="button" onClick={() => { close(); store.setTab('biz'); }} className="underline font-bold">기업용 서비스 소개 보기</button></p>
+                                    <p className="text-sm text-gray-500">사업자 인증을 거친 기업만 퀘스트와 공고를 등록할 수 있습니다.</p>
                                     <input className={input} placeholder="회사명" value={companyName} onChange={e => setCompanyName(e.target.value)} required />
                                     <input className={input} inputMode="numeric" placeholder="사업자등록번호 (000-00-00000)" value={bizNumber} onChange={e => setBizNumber(e.target.value)} required />
                                     <input className={input} type="email" placeholder="담당자 이메일" value={email} onChange={e => setEmail(e.target.value)} required />
@@ -301,7 +315,15 @@
 
         // ===================== 피드 (채용 브랜딩 쇼츠) =====================
         function ShortsFeed({ store }) {
-            const { shorts, showToast, requireAuth, setTab, setQuestFilter, quests } = store;
+            const { shorts, showToast, requireAuth, setTab, setQuestFilter, quests, jobs } = store;
+            const [openKey, setOpenKey] = useState(null);
+            const companies = companyList(store);
+            const open = companies.find(c => c.key === openKey);
+            const items = [];
+            for (let i = 0; i < Math.max(shorts.length, jobs.length); i++) {
+                if (shorts[i]) items.push({ kind: 'short', ...shorts[i] });
+                if (jobs[i]) items.push({ kind: 'job', ...jobs[i] });
+            }
             const goQuests = (company) => {
                 const hasQuest = quests.some(q => q.company === company);
                 setQuestFilter(hasQuest ? company : null);
@@ -309,12 +331,30 @@
                 if (!hasQuest) showToast(`${company}의 진행 중인 퀘스트가 없어 전체 목록을 보여드립니다.`);
             };
             return (
+                <div className="h-full w-full relative">
                 <div className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar bg-black relative">
                     <div className="absolute top-6 left-6 z-30 pointer-events-none">
                         <span className="text-2xl font-black text-white italic">CAREER-<span className="text-[#E53935]">FIT</span></span>
                     </div>
-                    <button onClick={() => store.setTab('biz')} className="absolute top-6 right-5 z-30 text-[11px] font-bold text-white bg-white/20 border border-white/30 px-3 py-1.5 rounded-full">기업이신가요?</button>
-                    {shorts.map(s => {
+                    <button onClick={() => store.setEntry('intro')} className="absolute top-6 right-5 z-30 text-[11px] font-bold text-white bg-white/20 border border-white/30 px-3 py-1.5 rounded-full"><i className="fa-solid fa-house mr-1"></i>처음으로</button>
+                    {items.map(s => {
+                        if (s.kind === 'job') return (
+                            <div key={s.id} className="h-full w-full snap-start relative flex items-end pb-8 bg-gradient-to-br from-indigo-950 via-gray-900 to-black">
+                                <div className="relative z-10 w-full px-6 text-white">
+                                    <span className="text-[10px] font-bold bg-[#E53935] px-3 py-1 rounded-full"><i className="fa-solid fa-globe mr-1"></i>원격 근무자 모집</span>
+                                    <button onClick={() => setOpenKey(s.company)} className="block text-sm text-white/80 underline mt-5">{s.company}</button>
+                                    <h2 className="text-4xl font-black mt-1">{s.role}</h2>
+                                    <p className="text-lg font-bold text-[#FF8A65] mb-4">{s.pay}</p>
+                                    <div className="flex flex-wrap gap-2 mb-6">
+                                        {[s.type, '에스크로 지급 보장', '표준 계약서'].map(t => <span key={t} className="text-[10px] font-bold bg-white/15 px-3 py-1 rounded-full border border-white/20">{t}</span>)}
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <button onClick={() => setOpenKey(s.company)} className="flex-1 py-3.5 bg-white text-black rounded-full font-bold text-sm"><i className="fa-solid fa-building mr-1"></i> 회사 보기</button>
+                                        <button onClick={() => applyJob(store, s)} className="flex-1 py-3.5 bg-[#E53935] text-white rounded-full font-bold text-sm"><i className="fa-solid fa-paper-plane mr-1"></i> 지원하기</button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
                         const videoId = s.videoId;
                         const bg = videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : (s.bgImage || DEFAULT_BG);
                         return (
@@ -338,6 +378,8 @@
                             </div>
                         );
                     })}
+                </div>
+                {open && <CompanySheet store={store} company={open} close={() => setOpenKey(null)} />}
                 </div>
             );
         }
@@ -371,7 +413,7 @@
             return (
                 <div className="h-full flex flex-col pt-8 relative">
                     <div className="px-6 pb-3">
-                        <h1 className="text-3xl font-black tracking-tight"><span className="text-[#E53935]">바운티</span> 퀘스트</h1>
+                        <h1 className="text-2xl font-black tracking-tight"><span className="text-[#E53935]">바운티</span> 퀘스트</h1>
                         <p className="text-gray-500 text-xs mt-1">가상 실무 과제를 풀고 상금과 피드백, 채용 기회를 얻으세요</p>
                         <div className="flex gap-2 mt-4 overflow-x-auto no-scrollbar">
                             <button onClick={() => { setOnlySaved(false); setQuestFilter(null); }} className={`px-4 py-1.5 rounded-full text-xs font-bold border ${!onlySaved && !questFilter ? 'bg-black text-white border-black' : 'border-gray-300 text-gray-600'}`}>전체</button>
@@ -443,7 +485,8 @@
 
         // ===================== 내 기록 (실무 역량 기록) =====================
         function RecordView({ store }) {
-            const { profile, submissions, setSubmissions, applications, setApplications, shorts, showToast, notify } = store;
+            const { profile, submissions, setSubmissions, applications, setApplications, shorts, showToast, notify, proposals } = store;
+            const myProposals = proposals.filter(p => p.mine);
             const [applyOpen, setApplyOpen] = useState(false);
             const scored = submissions.filter(s => s.status === 'scored');
             const avg = scored.length ? Math.round(scored.reduce((a, s) => a + s.score, 0) / scored.length) : null;
@@ -461,12 +504,11 @@
                 showToast(`${s.company}에 역량 기록으로 지원했습니다.`);
                 setApplyOpen(false);
             };
-            const STATUS = { applied: ['검토 중', 'bg-blue-50 text-blue-600'], interview: ['면접 제안', 'bg-green-50 text-green-600'] };
 
             return (
                 <div className="h-full overflow-y-auto no-scrollbar pt-8 pb-6 bg-gray-50">
                     <div className="px-6">
-                        <h1 className="text-3xl font-black tracking-tight mb-4">실무 역량 기록</h1>
+                        <h1 className="text-2xl font-black tracking-tight mb-4">실무 역량 기록</h1>
                         <div className="bg-gradient-to-br from-gray-900 to-gray-700 text-white rounded-3xl p-5 shadow-lg">
                             <div className="flex justify-between items-start">
                                 <div>
@@ -483,6 +525,7 @@
                             <p className="text-[10px] text-gray-400 mt-3">나이·성별·학력 정보는 포함되지 않습니다.</p>
                         </div>
                         <button onClick={() => setApplyOpen(true)} className="w-full mt-4 py-3.5 bg-[#E53935] text-white rounded-2xl font-bold shadow"><i className="fa-solid fa-bolt mr-2"></i>역량 기록으로 지원하기</button>
+                        <CertBox store={store} />
 
                         <h3 className="font-bold mt-6 mb-2">퀘스트 결과</h3>
                         {submissions.length === 0 && <p className="text-sm text-gray-400 bg-white rounded-2xl p-4 border border-gray-100">아직 제출한 퀘스트가 없습니다. 퀘스트 탭에서 도전해 보세요!</p>}
@@ -502,12 +545,22 @@
                             ))}
                         </div>
 
+                        <h3 className="font-bold mt-6 mb-2">보낸 제안서</h3>
+                        {myProposals.length === 0 ? <p className="text-sm text-gray-400 bg-white rounded-2xl p-4 border border-gray-100">회사 찾기에서 원하는 회사에 제안서를 보내 보세요.</p> : (
+                            <div className="space-y-2">{myProposals.map(pr => (
+                                <div key={pr.id} className="bg-white rounded-2xl p-4 border border-gray-100 flex justify-between items-center gap-2">
+                                    <div className="min-w-0"><p className="font-bold text-sm truncate">{pr.companyName}</p><p className="text-xs text-gray-500">{pr.role} · {pr.date}</p></div>
+                                    <StatusBadge s={pr.status} />
+                                </div>
+                            ))}</div>
+                        )}
+
                         <h3 className="font-bold mt-6 mb-2">지원 현황</h3>
                         {applications.length === 0 ? <p className="text-sm text-gray-400 bg-white rounded-2xl p-4 border border-gray-100">지원 내역이 없습니다.</p> : (
                             <div className="space-y-2">{applications.map(a => (
                                 <div key={a.id} className="bg-white rounded-2xl p-4 border border-gray-100 flex justify-between items-center">
                                     <div><p className="font-bold text-sm">{a.company}</p><p className="text-xs text-gray-500">{a.role} · {a.date}</p></div>
-                                    <span className={`text-[11px] font-bold px-2 py-1 rounded-md ${STATUS[a.status][1]}`}>{STATUS[a.status][0]}</span>
+                                    <StatusBadge s={a.status} />
                                 </div>
                             ))}</div>
                         )}
@@ -576,45 +629,330 @@
             );
         }
 
-        // ===================== 기업 포털 =====================
-        function EmployerPortal({ store, resetDemo }) {
-            const { profile, setRole } = store;
-            const [section, setSection] = useState('home');
-            const MENU = [
-                ['home', 'fa-house', '기업 홈'],
-                ['profile', 'fa-building', '기업 프로필'],
-                ['dashboard', 'fa-users', '지원자 대시보드'],
-                ['quest', 'fa-puzzle-piece', '퀘스트 출제'],
-                ['shorts', 'fa-video', '채용 쇼츠 등록'],
-                ['diagnose', 'fa-wand-magic-sparkles', '니즈 진단 (NEW)'],
-                ['talent', 'fa-earth-asia', '글로벌 인재 (NEW)'],
-                ['payroll', 'fa-shield-halved', '급여·관리 (NEW)']
+        // ===================== v10: 공고·제안서 데이터 =====================
+        const MOCK_PROPOSALS = [
+            { id: 'mp1', company: '__own__', from: "후보 J (베트남)", role: "개발", message: "귀사의 결제 화면 개선 작업을 보고 연락드립니다. React 4년 경험으로 2주 안에 개선안을 드릴 수 있습니다.", link: "https://portfolio.example.com/j", certs: [{ skill: "개발", score: 91 }], date: "2026. 12. 18.", status: 'sent', mine: false },
+            { id: 'mp2', company: '__own__', from: "후보 K (한국)", role: "영상 편집", message: "숏폼 300편 편집 경험이 있습니다. 회사 채용 쇼츠를 월 8편 제작하는 방식으로 함께하고 싶습니다.", link: "https://portfolio.example.com/k", certs: [{ skill: "영상 편집", score: 94 }], date: "2026. 12. 19.", status: 'sent', mine: false }
+        ];
+        const STATUS_LABEL = {
+            sent: ['보냄', 'bg-gray-100 text-gray-600'], read: ['읽음', 'bg-blue-50 text-blue-600'], applied: ['검토 중', 'bg-blue-50 text-blue-600'],
+            interview: ['면접 제안', 'bg-green-50 text-green-600'], rejected: ['거절', 'bg-red-50 text-red-600']
+        };
+        const StatusBadge = ({ s }) => <span className={`text-[11px] font-bold px-2 py-1 rounded-md shrink-0 ${(STATUS_LABEL[s] || STATUS_LABEL.sent)[1]}`}>{(STATUS_LABEL[s] || STATUS_LABEL.sent)[0]}</span>;
+        const ownCompany = (store) => store.profile.companyName || '우리회사';
+        const isToOwn = (store, x) => x.company === ownCompany(store) || x.company === '__own__';
+        // 구직자에게 보이는 회사 목록: 시연 회사 + (기업 계정을 만든 적 있으면) 내 회사
+        const companyList = (store) => {
+            const own = store.profile.companyName;
+            const base = Object.entries(GLOBAL_COMPANIES).map(([key, c]) => ({ key, ...c }));
+            if (own && !GLOBAL_COMPANIES[own]) base.unshift({ key: own, name: own, ...store.companyProfile, onTimePay: store.hires.reduce((s, h) => s + h.paidMonths, 0), avgMonths: null });
+            return base.map(c => ({ ...c, jobs: store.jobs.filter(j => j.company === c.key) }));
+        };
+        const applyJob = (store, job) => store.requireAuth(() => {
+            const { certs, applications, setApplications, notify, showToast } = store;
+            if (!certs.some(c => c.skill === job.role)) return showToast(`먼저 내 기록에서 [${job.role}] 실력 인증을 받아 주세요.`);
+            if (applications.some(a => a.company === job.company && a.role === job.role)) return showToast('이미 지원한 공고입니다.');
+            setApplications(prev => [{ id: Date.now(), company: job.company, role: job.role, from: store.profile.name, date: today(), status: 'applied' }, ...prev]);
+            notify(`${job.company} ${job.role} 공고에 지원했습니다.`, 'interview');
+            showToast('지원이 완료되었습니다.');
+        });
+
+        // ===================== v10: 통합 첫 페이지 (앱) =====================
+        function CommonIntro({ choose }) {
+            const SIDES = [
+                ['business', 'fa-building', '기업', '검증된 글로벌 인재를 채용하세요', ['AI 니즈 진단으로 꼭 필요한 인력만', '전 세계 검증 인재 추천', '계약·급여·관리까지 한 곳에서'], '기업으로 시작하기', 'bg-black text-white'],
+                ['talent', 'fa-user', '구직자', '국경 없이 일할 기회를 찾으세요', ['원격 공고 지원·회사에 직접 제안', '실무 퀘스트로 실력 증명', '급여는 미리 예치되어 정해진 날 지급'], '일자리 찾기', 'bg-[#E53935] text-white']
             ];
             return (
-                <div className="w-full min-h-screen bg-gray-50 flex flex-col md:flex-row">
-                    <aside className="md:w-60 bg-white border-b md:border-b-0 md:border-r border-gray-200 p-5 flex md:flex-col gap-2 md:gap-1 overflow-x-auto">
-                        <div className="hidden md:block mb-6">
-                            <p className="text-xl font-black">CAREER-<span className="text-[#E53935]">FIT</span> <span className="text-sm text-gray-400">기업</span></p>
-                            <p className="text-sm text-gray-500 mt-1">{profile.companyName || '우리회사'}</p>
-                        </div>
-                        {MENU.map(([k, icon, label]) => (
-                            <button key={k} onClick={() => setSection(k)} className={`whitespace-nowrap text-left px-4 py-2.5 rounded-xl text-sm font-bold ${section === k ? 'bg-black text-white' : 'text-gray-600 hover:bg-gray-100'}`}><i className={`fa-solid ${icon} w-5`}></i>{label}</button>
+                <div className="px-5 pt-10 pb-8">
+                    <p className="text-2xl font-black mb-8">CAREER-<span className="text-[#E53935]">FIT</span></p>
+                    <p className="text-xs font-bold text-[#E53935] mb-2">미국 본사 · 글로벌 AI 인력 설계·채용 플랫폼</p>
+                    <h1 className="text-3xl font-black leading-tight mb-3">AI가 할 일은 AI에게,<br />사람이 할 일은<br />전 세계 인재에게.</h1>
+                    <p className="text-sm text-gray-600 mb-6">기업은 꼭 필요한 인재를 안전하게 채용하고, 인재는 어디서든 전 세계 기업과 일합니다.</p>
+                    <div className="space-y-3 mb-8">
+                        {SIDES.map(([key, icon, who, title, points, cta, color]) => (
+                            <div key={key} className="rounded-3xl border border-gray-200 p-5">
+                                <p className="text-xs font-bold text-gray-400 mb-1"><i className={`fa-solid ${icon} mr-1`}></i>{who}</p>
+                                <p className="text-lg font-black mb-3">{title}</p>
+                                <ul className="space-y-1.5 mb-4">{points.map(pt => <li key={pt} className="text-xs text-gray-700"><i className="fa-solid fa-check text-green-600 mr-2"></i>{pt}</li>)}</ul>
+                                <button onClick={() => choose(key)} className={`w-full py-3.5 rounded-2xl font-bold text-sm ${color}`}>{cta} →</button>
+                            </div>
                         ))}
-                        <div className="md:mt-auto flex md:flex-col gap-1">
-                            <button onClick={() => setRole('none')} className="whitespace-nowrap text-left px-4 py-2.5 rounded-xl text-sm text-gray-500 hover:bg-gray-100"><i className="fa-solid fa-arrow-right-from-bracket w-5"></i>로그아웃</button>
-                            <button onClick={resetDemo} className="whitespace-nowrap text-left px-4 py-2 text-xs text-gray-400 underline">시연 데이터 초기화</button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                        {[['fa-shield-halved', '에스크로 급여'], ['fa-certificate', '검증된 실력'], ['fa-scale-balanced', '분쟁 중재']].map(([icon, t]) => (
+                            <div key={t} className="bg-gray-50 rounded-2xl py-3"><i className={`fa-solid ${icon} text-lg text-[#E53935]`}></i><p className="text-[11px] font-bold mt-1">{t}</p></div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        // ===================== v10: 회사 보기 시트 + 제안서 (구직자) =====================
+        function CompanySheet({ store, company, close }) {
+            const [proposing, setProposing] = useState(false);
+            return (
+                <div className="absolute inset-0 bg-black/60 z-[90] flex items-end fade-in">
+                    <div className="bg-white w-full rounded-t-3xl p-6 slide-up max-h-[88%] overflow-y-auto no-scrollbar">
+                        <div className="flex justify-end mb-2"><button onClick={close} className="w-8 h-8 bg-gray-100 rounded-full text-gray-500"><i className="fa-solid fa-xmark"></i></button></div>
+                        {proposing ? <ProposalForm store={store} company={company} done={close} back={() => setProposing(false)} /> : (
+                            <>
+                                <CompanyProfileCard c={company} />
+                                <p className="font-bold text-sm mt-5 mb-2">진행 중인 원격 공고</p>
+                                {company.jobs.length === 0 && <p className="text-xs text-gray-400 bg-gray-50 rounded-xl p-3">지금 올라온 공고는 없습니다. 제안서로 먼저 연락해 보세요.</p>}
+                                <div className="space-y-2">
+                                    {company.jobs.map(j => (
+                                        <div key={j.id} className="flex justify-between items-center bg-gray-50 rounded-xl px-3 py-2.5">
+                                            <div><p className="text-sm font-bold">{j.role}</p><p className="text-[11px] text-gray-500">{j.pay} · {j.type}</p></div>
+                                            <button onClick={() => applyJob(store, j)} className="px-3 py-1.5 bg-black text-white rounded-lg text-xs font-bold">지원</button>
+                                        </div>
+                                    ))}
+                                </div>
+                                <button onClick={() => store.requireAuth(() => setProposing(true))} className="w-full mt-5 py-3.5 bg-[#E53935] text-white rounded-2xl font-bold"><i className="fa-solid fa-paper-plane mr-2"></i>제안서 보내기</button>
+                                <p className="text-[11px] text-gray-400 text-center mt-2">공고가 없어도 회사에 직접 일하고 싶다고 제안할 수 있습니다.</p>
+                            </>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function ProposalForm({ store, company, done, back }) {
+            const { profile, certs, submissions, proposals, setProposals, notify, showToast } = store;
+            const [role, setRole] = useState(company.jobs[0]?.role || profile.jobRole || '');
+            const [message, setMessage] = useState('');
+            const [link, setLink] = useState('');
+            const input = "w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-black";
+            const send = (e) => {
+                e.preventDefault();
+                if (message.trim().length < 20) return showToast('제안 내용을 20자 이상 써 주세요.');
+                if (proposals.some(p => p.mine && p.company === company.key && ['sent', 'read'].includes(p.status))) return showToast('이 회사에 보낸 제안서가 아직 검토 중입니다.');
+                setProposals(prev => [{ id: Date.now(), company: company.key, companyName: company.name, from: profile.name, role, message: message.trim(), link: link.trim(), certs, quests: submissions.length, date: today(), status: 'sent', mine: true }, ...prev]);
+                notify(`${company.name}에 제안서를 보냈습니다.`, 'interview');
+                showToast('제안서를 보냈습니다. 내 기록에서 진행 상황을 볼 수 있습니다.');
+                done();
+            };
+            return (
+                <form onSubmit={send} className="space-y-3">
+                    <button type="button" onClick={back} className="text-xs font-bold text-gray-500"><i className="fa-solid fa-arrow-left mr-1"></i>회사 정보</button>
+                    <h3 className="font-black text-lg">{company.name}에 제안서 보내기</h3>
+                    <input className={input} placeholder="하고 싶은 직무" value={role} onChange={e => setRole(e.target.value)} required />
+                    <textarea className={input + " resize-none"} rows="5" placeholder="이 회사에 어떻게 기여할 수 있는지 구체적으로 적어 주세요. (20자 이상)" value={message} onChange={e => setMessage(e.target.value)} />
+                    <input className={input} type="url" placeholder="포트폴리오 링크 (선택)" value={link} onChange={e => setLink(e.target.value)} />
+                    <div className="bg-gray-50 rounded-xl p-3 text-xs">
+                        <p className="font-bold mb-1">함께 전달되는 기록</p>
+                        <p className="text-gray-600">실력 인증: {certs.length ? certs.map(c => `${c.skill} ${c.score}점`).join(', ') : '없음 (인증이 있으면 응답률이 높아집니다)'}</p>
+                        <p className="text-gray-600">퀘스트 제출: {submissions.length}건</p>
+                    </div>
+                    <button className="w-full py-3.5 bg-[#E53935] text-white rounded-2xl font-bold">제안서 보내기</button>
+                </form>
+            );
+        }
+
+        // ===================== v10: 회사 찾기 (구직자 탭) =====================
+        function CompanyFinder({ store }) {
+            const list = companyList(store);
+            const [country, setCountry] = useState(null);
+            const [openKey, setOpenKey] = useState(null);
+            const countries = [...new Set(list.map(c => c.country).filter(Boolean))];
+            const shown = list.filter(c => !country || c.country === country);
+            const open = list.find(c => c.key === openKey);
+            return (
+                <div className="h-full overflow-y-auto no-scrollbar pt-8 pb-6 px-6">
+                    <h1 className="text-2xl font-black mb-1">회사 찾기</h1>
+                    <p className="text-sm text-gray-500 mb-4">사람을 찾는 회사에 공고를 기다리지 말고 직접 제안서를 보내세요.</p>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                        {[null, ...countries].map(c => <button key={c || 'all'} onClick={() => setCountry(c)} className={`px-3 py-1.5 rounded-full text-xs font-bold ${country === c ? 'bg-black text-white' : 'bg-gray-100 text-gray-600'}`}>{c || '전체'}</button>)}
+                    </div>
+                    <div className="space-y-3">
+                        {shown.map(c => (
+                            <button key={c.key} onClick={() => setOpenKey(c.key)} className="w-full text-left border border-gray-200 rounded-2xl p-4 hover:border-black">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-11 h-11 bg-black text-white rounded-xl flex items-center justify-center font-black shrink-0">{(c.name || '?').charAt(0)}</div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="font-black truncate">{c.name}</p>
+                                        <p className="text-[11px] text-gray-500 truncate">{[c.country, c.industry, c.size].filter(Boolean).join(' · ')}</p>
+                                    </div>
+                                    <span className="text-[10px] font-bold bg-green-50 text-green-700 px-2 py-1 rounded-md shrink-0">정시 지급 {c.onTimePay}회</span>
+                                </div>
+                                <p className="text-xs mt-3 text-gray-700">{c.jobs.length ? <>채용 중: <b>{c.jobs.map(j => j.role).join(', ')}</b></> : '공고 없음 · 제안서 환영'}</p>
+                            </button>
+                        ))}
+                    </div>
+                    {open && <CompanySheet store={store} company={open} close={() => setOpenKey(null)} />}
+                </div>
+            );
+        }
+
+        // ===================== v10: 실력 인증 (내 기록 안) =====================
+        function CertBox({ store }) {
+            const { certs, setCerts, notify, showToast } = store;
+            const [skill, setSkill] = useState(CERT_SKILLS[0]);
+            const takeTest = () => {
+                if (certs.some(c => c.skill === skill)) return showToast('이미 인증한 분야입니다.');
+                const score = 80 + Math.floor(Math.random() * 18);
+                setCerts(prev => [...prev, { skill, score, date: today() }]);
+                notify(`[${skill}] 실력 인증이 완료되었습니다. (${score}점)`, 'cert');
+                showToast(`[시연] ${skill} 인증 완료: ${score}점`);
+            };
+            return (
+                <div className="bg-gray-900 text-white rounded-3xl p-5 mt-4">
+                    <p className="font-black mb-1"><i className="fa-solid fa-certificate mr-1 text-[#E53935]"></i> 무료 실력 인증</p>
+                    <p className="text-xs text-white/70 mb-3">인증 배지가 있어야 원격 공고에 지원할 수 있고, 제안서에도 함께 전달됩니다.</p>
+                    <div className="flex gap-2">
+                        <select value={skill} onChange={e => setSkill(e.target.value)} className="flex-1 bg-white/10 rounded-xl px-3 py-2.5 text-sm outline-none">
+                            {CERT_SKILLS.map(s => <option key={s} value={s} className="text-black">{s}</option>)}
+                        </select>
+                        <button onClick={takeTest} className="px-4 py-2.5 bg-[#E53935] rounded-xl text-sm font-bold">테스트 보기</button>
+                    </div>
+                    {certs.length > 0 && <div className="flex flex-wrap gap-2 mt-3">{certs.map(c => <span key={c.skill} className="text-[11px] font-bold bg-white text-black px-2.5 py-1 rounded-full">{c.skill} {c.score}점</span>)}</div>}
+                </div>
+            );
+        }
+
+        // ===================== v10: 기업 앱 =====================
+        function EmployerApp({ store, resetDemo }) {
+            const { proposals, applications } = store;
+            const [tab, setTab] = useState('home');
+            const [sub, setSub] = useState({ find: 'diagnose', inbox: 'proposals', company: null });
+            const ROUTES = { home: ['home'], diagnose: ['find', 'diagnose'], talent: ['find', 'talent'], payroll: ['manage'], profile: ['company', 'profile'], quest: ['company', 'quest'], shorts: ['company', 'shorts'], jobs: ['company', 'jobs'], dashboard: ['inbox', 'quests'], inbox: ['inbox', 'proposals'], applications: ['inbox', 'applications'] };
+            const go = (name) => { const [t, s] = ROUTES[name] || ['home']; setTab(t); if (s) setSub(prev => ({ ...prev, [t]: s })); };
+            const newCount = proposals.filter(p => isToOwn(store, p) && p.status === 'sent').length + applications.filter(a => isToOwn(store, a) && a.status === 'applied').length;
+            const subTabs = (t, items) => (
+                <div className="flex gap-2 mb-5 overflow-x-auto no-scrollbar">
+                    {items.map(([k, l]) => <button key={k} onClick={() => setSub(prev => ({ ...prev, [t]: k }))} className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold ${sub[t] === k ? 'bg-black text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>{l}</button>)}
+                </div>
+            );
+            const NAV = [['home', 'fa-house', '홈'], ['find', 'fa-magnifying-glass', '인재 찾기'], ['inbox', 'fa-inbox', '받은 지원'], ['manage', 'fa-shield-halved', '관리'], ['company', 'fa-building', '회사']];
+            const COMPANY_PAGES = { profile: ['기업 프로필', <CompanyProfileEditor store={store} />], jobs: ['원격 공고 등록', <JobPoster store={store} />], quest: ['퀘스트 출제', <QuestCreator store={store} done={() => go('dashboard')} />], shorts: ['채용 쇼츠 등록', <ShortsCreator store={store} />] };
+
+            let content;
+            if (tab === 'home') content = <EmployerHome store={store} go={go} />;
+            if (tab === 'find') content = <>{subTabs('find', [['diagnose', '니즈 진단'], ['talent', '글로벌 인재']])}{sub.find === 'diagnose' ? <NeedsDiagnosis store={store} go={go} /> : <GlobalTalent store={store} go={go} />}</>;
+            if (tab === 'inbox') content = <><h1 className="text-2xl font-black mb-4">받은 지원</h1>{subTabs('inbox', [['proposals', '제안서'], ['applications', '공고 지원'], ['quests', '퀘스트 제출']])}{sub.inbox === 'quests' ? <EmployerDashboard store={store} /> : <EmployerInbox store={store} kind={sub.inbox} />}</>;
+            if (tab === 'manage') content = <PayrollManager store={store} go={go} />;
+            if (tab === 'company') content = sub.company ? (
+                <><button onClick={() => setSub(prev => ({ ...prev, company: null }))} className="text-xs font-bold text-gray-500 mb-4"><i className="fa-solid fa-arrow-left mr-1"></i>회사 메뉴</button>{COMPANY_PAGES[sub.company][1]}</>
+            ) : <CompanyMenu store={store} open={(k) => setSub(prev => ({ ...prev, company: k }))} pages={COMPANY_PAGES} resetDemo={resetDemo} />;
+
+            return (
+                <>
+                    <div className="flex-1 overflow-hidden relative bg-gray-50 text-black">
+                        <div className="h-full overflow-y-auto no-scrollbar px-5 pt-8 pb-6">{content}</div>
+                    </div>
+                    <nav className="h-[72px] bg-white border-t border-gray-200 flex justify-around items-center px-1 pb-2 z-40">
+                        {NAV.map(([k, icon, label]) => (
+                            <button key={k} onClick={() => { setTab(k); if (k === 'company') setSub(prev => ({ ...prev, company: null })); }} className={`relative flex flex-col items-center justify-center w-16 h-full space-y-1 ${tab === k ? 'text-black' : 'text-gray-400'}`}>
+                                <i className={`fa-solid ${icon} text-xl`}></i>
+                                <span className="text-[10px] font-bold">{label}</span>
+                                {k === 'inbox' && newCount > 0 && <span className="absolute top-2 right-2 min-w-[18px] h-[18px] px-1 bg-[#E53935] text-white text-[10px] font-bold rounded-full flex items-center justify-center">{newCount}</span>}
+                            </button>
+                        ))}
+                    </nav>
+                </>
+            );
+        }
+
+        function CompanyMenu({ store, open, pages, resetDemo }) {
+            const { profile, setRole, setEntry } = store;
+            const ICONS = { profile: 'fa-building', jobs: 'fa-briefcase', quest: 'fa-puzzle-piece', shorts: 'fa-video' };
+            return (
+                <div>
+                    <p className="text-xl font-black">CAREER-<span className="text-[#E53935]">FIT</span> <span className="text-sm text-gray-400">기업</span></p>
+                    <p className="text-sm text-gray-500 mb-6">{profile.companyName || '우리회사'}</p>
+                    <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100 mb-4">
+                        {Object.entries(pages).map(([k, [label]]) => (
+                            <button key={k} onClick={() => open(k)} className="w-full flex justify-between items-center px-4 py-4 text-sm font-bold"><span><i className={`fa-solid ${ICONS[k]} w-6 text-gray-400`}></i>{label}</span><i className="fa-solid fa-chevron-right text-gray-300 text-xs"></i></button>
+                        ))}
+                    </div>
+                    <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
+                        <button onClick={() => setRole('none')} className="w-full text-left px-4 py-4 text-sm text-gray-600"><i className="fa-solid fa-arrow-right-from-bracket w-6 text-gray-400"></i>로그아웃</button>
+                        <button onClick={() => { setRole('none'); setEntry('intro'); }} className="w-full text-left px-4 py-4 text-sm text-gray-600"><i className="fa-solid fa-house w-6 text-gray-400"></i>처음으로</button>
+                    </div>
+                    <button onClick={resetDemo} className="w-full mt-4 py-2 text-xs text-gray-400 underline">시연 데이터 초기화</button>
+                </div>
+            );
+        }
+
+        function JobPoster({ store }) {
+            const { jobs, setJobs, showToast } = store;
+            const own = ownCompany(store);
+            const [form, setForm] = useState({ role: '', pay: '', type: '프리랜서' });
+            const input = "w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm outline-none focus:border-black";
+            const mine = jobs.filter(j => j.company === own);
+            const post = (e) => {
+                e.preventDefault();
+                setJobs(prev => [{ id: 'j' + Date.now(), company: own, role: form.role.trim(), pay: form.pay.trim(), type: form.type }, ...prev]);
+                setForm({ role: '', pay: '', type: '프리랜서' });
+                showToast('원격 공고가 구직자 피드와 회사 찾기에 게시되었습니다.');
+            };
+            return (
+                <div>
+                    <h1 className="text-2xl font-black mb-1">원격 공고 등록</h1>
+                    <p className="text-gray-500 mb-5 text-sm">등록한 공고는 구직자 피드와 회사 찾기의 우리 회사 프로필에 함께 보입니다.</p>
+                    <form onSubmit={post} className="space-y-3 mb-6">
+                        <select className={input} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} required>
+                            <option value="">직무 선택</option>
+                            {CERT_SKILLS.map(s => <option key={s}>{s}</option>)}
+                        </select>
+                        <input className={input} placeholder="급여 (예: 월 $1,500~2,000)" value={form.pay} onChange={e => setForm({ ...form, pay: e.target.value })} required />
+                        <select className={input} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+                            {['프리랜서', '근로계약 (현지 EOR)'].map(t => <option key={t}>{t}</option>)}
+                        </select>
+                        <button className="w-full py-3.5 bg-black text-white rounded-xl font-bold text-sm">공고 게시</button>
+                    </form>
+                    <p className="font-bold text-sm mb-2">게시 중인 공고 ({mine.length})</p>
+                    {mine.length === 0 && <p className="text-xs text-gray-400">아직 게시한 공고가 없습니다.</p>}
+                    <div className="space-y-2">
+                        {mine.map(j => (
+                            <div key={j.id} className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex justify-between items-center">
+                                <div><p className="font-bold text-sm">{j.role}</p><p className="text-[11px] text-gray-500">{j.pay} · {j.type}</p></div>
+                                <button onClick={() => setJobs(prev => prev.filter(x => x.id !== j.id))} className="text-xs text-gray-400 underline">내리기</button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function EmployerInbox({ store, kind }) {
+            const { proposals, setProposals, applications, setApplications, notify, showToast } = store;
+            const [openId, setOpenId] = useState(null);
+            const items = kind === 'proposals' ? proposals.filter(p => isToOwn(store, p)) : applications.filter(a => isToOwn(store, a));
+            const update = (x, status) => {
+                const set = kind === 'proposals' ? setProposals : setApplications;
+                set(prev => prev.map(p => p.id === x.id ? { ...p, status } : p));
+                if (status === 'interview' || status === 'rejected') {
+                    const company = ownCompany(store);
+                    if (x.mine !== false) notify(status === 'interview' ? `${company}에서 면접을 제안했습니다! 🎉` : `${company}에서 이번에는 함께하기 어렵다고 답했습니다.`, 'interview');
+                    showToast(status === 'interview' ? '면접을 제안했습니다.' : '거절 답변을 보냈습니다.');
+                }
+            };
+            const toggle = (x) => { setOpenId(openId === x.id ? null : x.id); if (kind === 'proposals' && x.status === 'sent') update(x, 'read'); };
+            if (items.length === 0) return <p className="text-sm text-gray-400 bg-white rounded-2xl p-6 border border-gray-200 text-center">{kind === 'proposals' ? '받은 제안서가 없습니다.' : '받은 공고 지원이 없습니다. 회사 메뉴에서 원격 공고를 올려 보세요.'}</p>;
+            return (
+                <div className="space-y-3">
+                    {items.map(x => (
+                        <div key={x.id} className="bg-white rounded-2xl p-4 border border-gray-200">
+                            <button onClick={() => toggle(x)} className="w-full text-left flex justify-between items-start gap-2">
+                                <div><p className="font-black">{kind === 'proposals' ? x.from : (x.from || '구직자')}</p><p className="text-xs text-gray-500">{x.role} · {x.date}</p></div>
+                                <StatusBadge s={x.status} />
+                            </button>
+                            {openId === x.id && (
+                                <div className="mt-3 fade-in">
+                                    {x.message && <p className="text-sm text-gray-700 bg-gray-50 rounded-xl p-3 mb-2">{x.message}</p>}
+                                    {x.link && <a href={x.link} target="_blank" rel="noreferrer" className="text-xs text-indigo-600 underline break-all">{x.link}</a>}
+                                    {x.certs && <p className="text-xs text-gray-500 mt-2"><i className="fa-solid fa-certificate mr-1 text-[#E53935]"></i>{x.certs.length ? x.certs.map(c => `${c.skill} ${c.score}점`).join(', ') : '실력 인증 없음'}</p>}
+                                    {!['interview', 'rejected'].includes(x.status) && (
+                                        <div className="flex gap-2 mt-3">
+                                            <button onClick={() => update(x, 'rejected')} className="flex-1 py-2.5 bg-gray-100 rounded-xl text-sm font-bold">거절</button>
+                                            <button onClick={() => update(x, 'interview')} className="flex-1 py-2.5 bg-black text-white rounded-xl text-sm font-bold">면접 제안</button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
-                    </aside>
-                    <main className="flex-1 p-6 md:p-10 max-w-4xl">
-                        {section === 'home' && <EmployerHome store={store} go={setSection} />}
-                        {section === 'profile' && <CompanyProfileEditor store={store} />}
-                        {section === 'dashboard' && <EmployerDashboard store={store} />}
-                        {section === 'quest' && <QuestCreator store={store} done={() => setSection('dashboard')} />}
-                        {section === 'shorts' && <ShortsCreator store={store} />}
-                        {section === 'diagnose' && <NeedsDiagnosis store={store} go={setSection} />}
-                        {section === 'talent' && <GlobalTalent store={store} go={setSection} />}
-                        {section === 'payroll' && <PayrollManager store={store} go={setSection} />}
-                    </main>
+                    ))}
                 </div>
             );
         }
@@ -655,9 +993,9 @@
 
             return (
                 <div>
-                    <h1 className="text-3xl font-black mb-1">지원자 대시보드</h1>
+                    <h1 className="text-2xl font-black mb-1">지원자 대시보드</h1>
                     <p className="text-gray-500 mb-6 text-sm">서류 대신 퀘스트 결과물로 후보를 확인하세요. 나이·성별·학력은 표시되지 않습니다.</p>
-                    <div className="grid md:grid-cols-2 gap-4">
+                    <div className="grid gap-4">
                         {candidates.map(c => {
                             const scores = c.quests.filter(q => q.score).map(q => q.score);
                             const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
@@ -686,7 +1024,7 @@
                     </div>
 
                     {review && (
-                        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 fade-in">
+                        <div className="absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4 fade-in">
                             <form onSubmit={sendReview} className="bg-white rounded-3xl p-6 w-full max-w-md space-y-4">
                                 <h3 className="font-black text-lg">퀘스트 평가</h3>
                                 <p className="text-sm text-gray-600">{review.title}</p>
@@ -728,7 +1066,7 @@
 
             return (
                 <form onSubmit={submit} className="space-y-5">
-                    <div><h1 className="text-3xl font-black mb-1">퀘스트 출제</h1><p className="text-gray-500 text-sm">가상 시나리오 과제로 지원자의 실무 역량을 확인하세요.</p></div>
+                    <div><h1 className="text-2xl font-black mb-1">퀘스트 출제</h1><p className="text-gray-500 text-sm">가상 시나리오 과제로 지원자의 실무 역량을 확인하세요.</p></div>
                     <div className="bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
                         <input className={input} placeholder="퀘스트 제목 (예: 가상 브랜드 SNS 캠페인 기획)" value={form.title} onChange={set('title')} required />
                         <textarea className={input + " resize-none"} rows="4" placeholder="미션 설명 — 실제 사내 업무가 아닌 가상의 상황으로 작성해주세요." value={form.description} onChange={set('description')} required />
@@ -777,9 +1115,9 @@
             };
 
             return (
-                <div className="grid lg:grid-cols-[1fr_300px] gap-8">
+                <div className="grid gap-8">
                     <div className="space-y-5">
-                        <div><h1 className="text-3xl font-black mb-1">채용 쇼츠 등록</h1><p className="text-gray-500 text-sm">질문에 답하면 AI가 쇼츠 문구 초안을 만들어 드립니다. (기업 구독 포함 기능)</p></div>
+                        <div><h1 className="text-2xl font-black mb-1">채용 쇼츠 등록</h1><p className="text-gray-500 text-sm">질문에 답하면 AI가 쇼츠 문구 초안을 만들어 드립니다. (기업 구독 포함 기능)</p></div>
                         <div className="bg-white p-6 rounded-2xl border border-gray-200 space-y-3">
                             <p className="font-bold text-sm"><i className="fa-solid fa-wand-magic-sparkles mr-1 text-[#E53935]"></i>AI 문구 초안</p>
                             <input className={input} placeholder="우리 조직 문화를 한마디로? (예: 수평적이고 빠른)" value={qna.culture} onChange={e => setQna({ ...qna, culture: e.target.value })} />
@@ -796,7 +1134,7 @@
                             <button className="w-full py-3.5 bg-black text-white rounded-xl font-bold">피드에 게시하기</button>
                         </form>
                     </div>
-                    <div className="hidden lg:block">
+                    <div className="hidden">
                         <p className="text-sm font-bold text-gray-500 mb-3"><i className="fa-solid fa-mobile-screen mr-1"></i>구직자 화면 미리보기</p>
                         <div className="w-[280px] h-[560px] rounded-[32px] border-[8px] border-black overflow-hidden relative bg-gray-900 text-white">
                             <div className="absolute inset-0 bg-cover bg-center opacity-70" style={{ backgroundImage: `url(${videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : DEFAULT_BG})` }} />
@@ -853,7 +1191,7 @@
         }
 
         // ===================== v7: 기업용 소개 페이지 (로그인 전) =====================
-        function BizLanding({ onStart }) {
+        function BizLanding({ onStart, onBack }) {
             const STEPS = [
                 ['fa-wand-magic-sparkles', '니즈 진단', '필요한 업무를 적으면 AI가 AI로 대신할 일과 사람이 할 일로 나눕니다.'],
                 ['fa-earth-asia', '검증된 인재 추천', '미국·한국·일본 등 전 세계 인재 중 실력·경력·신원을 검증한 3~5명을 추천합니다.'],
@@ -878,7 +1216,7 @@
                 <div className="h-full overflow-y-auto no-scrollbar bg-white">
                     <header className="sticky top-0 z-10 bg-white flex justify-between items-center px-5 py-4 border-b border-gray-100">
                         <p className="text-lg font-black">CAREER-<span className="text-[#E53935]">FIT</span> <span className="text-xs text-gray-400">for Business</span></p>
-                        <button onClick={onStart} className="px-3 py-2 bg-black text-white rounded-xl text-xs font-bold">기업 로그인</button>
+                        <div className="flex gap-1"><button onClick={onBack} className="px-2 py-2 text-xs font-bold text-gray-500"><i className="fa-solid fa-house"></i></button><button onClick={onStart} className="px-3 py-2 bg-black text-white rounded-xl text-xs font-bold">기업 로그인</button></div>
                     </header>
                     <section className="px-5 py-10">
                         <p className="text-xs font-bold text-[#E53935] mb-3">미국 본사 · 글로벌 AI 인력 설계·채용 플랫폼</p>
@@ -937,7 +1275,8 @@
 
         // ===================== v7: 기업 홈 (로그인 후 첫 화면) =====================
         function EmployerHome({ store, go }) {
-            const { profile, hires, quests, submissions, companyProfile } = store;
+            const { profile, hires, quests, submissions, companyProfile, proposals, applications } = store;
+            const newIn = proposals.filter(p => isToOwn(store, p) && p.status === 'sent').length + applications.filter(a => isToOwn(store, a) && a.status === 'applied').length;
             const company = profile.companyName || '우리회사';
             const myQuests = quests.filter(q => q.company === company);
             const unfunded = hires.filter(h => !h.escrowFunded);
@@ -948,6 +1287,7 @@
             const filled = profileFields.filter(k => companyProfile[k]).length;
 
             const todos = [
+                ...(newIn > 0 ? [{ key: 'inbox', text: `새로 받은 제안서·지원 ${newIn}건이 있습니다.`, action: '확인하기', to: 'inbox' }] : []),
                 ...unfunded.map(h => ({ key: 'f' + h.id, text: `${h.flag} ${h.name} 이번 달 급여 예치가 필요합니다.`, action: '예치하러 가기', to: 'payroll' })),
                 ...funded.map(h => ({ key: 'p' + h.id, text: `${h.flag} ${h.name} 작업 확인 후 급여를 지급해 주세요.`, action: '지급하러 가기', to: 'payroll' })),
                 ...(filled < profileFields.length ? [{ key: 'profile', text: `기업 프로필이 ${filled}/${profileFields.length} 채워졌습니다. 프로필이 채워져야 인재가 믿고 지원합니다.`, action: '프로필 채우기', to: 'profile' }] : []),
@@ -956,10 +1296,10 @@
 
             return (
                 <div>
-                    <h1 className="text-3xl font-black mb-1">{company}님, 안녕하세요</h1>
+                    <h1 className="text-2xl font-black mb-1">{company}님, 안녕하세요</h1>
                     <p className="text-gray-500 mb-6 text-sm">오늘 할 일과 채용 현황입니다.</p>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                        {[['관리 중인 인재', `${hires.length}명`, 'payroll'], ['월 급여 합계', usd(total), 'payroll'], ['진행 중 퀘스트', `${myQuests.length}개`, 'quest'], ['받은 퀘스트 제출', `${submissions.length}건`, 'dashboard']].map(([k, v, to]) => (
+                    <div className="grid grid-cols-2 gap-3 mb-6">
+                        {[['관리 중인 인재', `${hires.length}명`, 'payroll'], ['월 급여 합계', usd(total), 'payroll'], ['진행 중 퀘스트', `${myQuests.length}개`, 'quest'], ['받은 제안서', `${proposals.filter(p => isToOwn(store, p)).length}건`, 'inbox']].map(([k, v, to]) => (
                             <button key={k} onClick={() => go(to)} className="text-left bg-white rounded-2xl p-4 border border-gray-200 hover:border-black"><p className="text-[11px] text-gray-400">{k}</p><p className="text-2xl font-black">{v}</p></button>
                         ))}
                     </div>
@@ -979,7 +1319,7 @@
                             <p className="font-black">오늘의 추천 인재</p>
                             <button onClick={() => go('talent')} className="text-xs font-bold text-gray-500">전체 보기 →</button>
                         </div>
-                        <div className="grid md:grid-cols-3 gap-3">
+                        <div className="grid gap-3">
                             {picks.map(t => (
                                 <button key={t.id} onClick={() => go('talent')} className="text-left bg-gray-50 rounded-xl p-4 hover:bg-gray-100">
                                     <p className="font-black">{t.flag} {t.name}</p>
@@ -1005,9 +1345,9 @@
 
             return (
                 <div>
-                    <h1 className="text-3xl font-black mb-1">기업 프로필</h1>
+                    <h1 className="text-2xl font-black mb-1">기업 프로필</h1>
                     <p className="text-gray-500 mb-6 text-sm">인재가 공고에서 회사 이름을 누르면 보는 화면입니다. 급여 지급 기록은 실제 지급 내역으로 자동 계산됩니다.</p>
-                    <div className="grid md:grid-cols-2 gap-6">
+                    <div className="grid gap-6">
                         <form onSubmit={save} className="space-y-3">
                             <label className="text-xs font-bold text-gray-500 block">본사 국가
                                 <select className={input + " mt-1"} value={draft.country} onChange={set('country')}>
@@ -1030,76 +1370,6 @@
             );
         }
 
-        // ===================== v5: 원격근무 (인재 쪽) =====================
-        function RemoteView({ store }) {
-            const { certs, setCerts, setApplications, applications, notify, showToast, requireAuth } = store;
-            const [skill, setSkill] = useState(CERT_SKILLS[0]);
-            const certOf = (role) => certs.find(c => c.skill === role);
-            const [companyView, setCompanyView] = useState(null);
-
-            const takeTest = () => requireAuth(() => {
-                if (certOf(skill)) return showToast('이미 인증한 분야입니다.');
-                const score = 80 + Math.floor(Math.random() * 18);
-                setCerts(prev => [...prev, { skill, score, date: today() }]);
-                notify(`[${skill}] 실력 인증이 완료되었습니다. (${score}점)`, 'cert');
-                showToast(`[시연] ${skill} 인증 완료: ${score}점`);
-            });
-            const apply = (job) => requireAuth(() => {
-                if (!certOf(job.role)) return showToast(`먼저 [${job.role}] 실력 인증을 받아 주세요.`);
-                if (applications.some(a => a.company === job.company)) return showToast('이미 지원한 공고입니다.');
-                setApplications(prev => [{ id: Date.now(), company: job.company, role: job.role, date: today(), status: 'applied' }, ...prev]);
-                notify(`${job.company} ${job.role} 공고에 지원했습니다.`, 'interview');
-                showToast('지원이 완료되었습니다.');
-            });
-
-            return (
-                <div className="h-full overflow-y-auto no-scrollbar pt-8 pb-6 px-6">
-                    <h1 className="text-2xl font-black mb-1">해외 원격 일자리</h1>
-                    <p className="text-sm text-gray-500 mb-5">어느 나라에 있든 전 세계 기업과 계약하세요. 급여는 기업이 미리 맡긴 돈에서 정해진 날 지급됩니다.</p>
-
-                    <div className="bg-gray-900 text-white rounded-3xl p-5 mb-6">
-                        <p className="font-black mb-1"><i className="fa-solid fa-certificate mr-1 text-[#E53935]"></i> 무료 실력 인증</p>
-                        <p className="text-xs text-white/70 mb-3">인증 배지가 있어야 해외 공고에 지원할 수 있습니다.</p>
-                        <div className="flex gap-2">
-                            <select value={skill} onChange={e => setSkill(e.target.value)} className="flex-1 bg-white/10 rounded-xl px-3 py-2.5 text-sm outline-none">
-                                {CERT_SKILLS.map(s => <option key={s} value={s} className="text-black">{s}</option>)}
-                            </select>
-                            <button onClick={takeTest} className="px-4 py-2.5 bg-[#E53935] rounded-xl text-sm font-bold">테스트 보기</button>
-                        </div>
-                        {certs.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mt-3">
-                                {certs.map(c => <span key={c.skill} className="text-[11px] font-bold bg-white text-black px-2.5 py-1 rounded-full">{c.skill} {c.score}점</span>)}
-                            </div>
-                        )}
-                    </div>
-
-                    <h3 className="font-bold mb-3">지원 가능한 공고</h3>
-                    <div className="space-y-3">
-                        {GLOBAL_JOBS.map(j => (
-                            <div key={j.id} className="border border-gray-200 rounded-2xl p-4">
-                                <button onClick={() => setCompanyView(j.company)} className="text-xs text-gray-500 underline">{j.company}</button>
-                                <p className="font-black text-lg">{j.role}</p>
-                                <p className="text-sm font-bold text-[#E53935] mb-2">{j.pay}</p>
-                                <div className="flex flex-wrap gap-1.5 mb-3">
-                                    {[j.type, '에스크로 지급 보장', '표준 계약서'].map(t => <span key={t} className="text-[10px] font-bold bg-gray-100 px-2 py-1 rounded-md">{t}</span>)}
-                                </div>
-                                <button onClick={() => apply(j)} className="w-full py-2.5 bg-black text-white rounded-xl text-sm font-bold">{certOf(j.role) ? '지원하기' : `${j.role} 인증 후 지원 가능`}</button>
-                            </div>
-                        ))}
-                    </div>
-                    <p className="text-[11px] text-gray-400 mt-4">시연용 가상 기업·금액입니다. 인재에게서는 소개 요금을 받지 않습니다.</p>
-                    {companyView && (
-                        <div className="absolute inset-0 bg-black/60 z-[90] flex items-end fade-in">
-                            <div className="bg-white w-full rounded-t-3xl p-6 slide-up max-h-[85%] overflow-y-auto">
-                                <div className="flex justify-end mb-2"><button onClick={() => setCompanyView(null)} className="w-8 h-8 bg-gray-100 rounded-full text-gray-500"><i className="fa-solid fa-xmark"></i></button></div>
-                                <CompanyProfileCard c={GLOBAL_COMPANIES[companyView]} jobs={GLOBAL_JOBS.filter(j => j.company === companyView)} />
-                            </div>
-                        </div>
-                    )}
-                </div>
-            );
-        }
-
         // ===================== v5: 기업 - 니즈 진단 =====================
         function NeedsDiagnosis({ store, go }) {
             const { setTalentFilter } = store;
@@ -1115,14 +1385,14 @@
 
             return (
                 <div>
-                    <h1 className="text-3xl font-black mb-1">니즈 진단</h1>
+                    <h1 className="text-2xl font-black mb-1">니즈 진단</h1>
                     <p className="text-gray-500 mb-6 text-sm">필요한 업무를 한 줄에 하나씩 적으면 AI가 <b>AI로 대신할 업무</b>와 <b>사람이 필요한 업무</b>로 나눠 드립니다.</p>
                     <textarea value={text} onChange={e => setText(e.target.value)} rows="7" className="w-full bg-white border border-gray-300 rounded-2xl px-4 py-3 text-sm outline-none focus:border-black resize-none" />
                     <button onClick={run} className="mt-3 px-6 py-3 bg-black text-white rounded-xl font-bold text-sm"><i className="fa-solid fa-wand-magic-sparkles mr-1"></i> 진단하기</button>
 
                     {result && (
                         <div className="mt-8 fade-in">
-                            <div className="grid md:grid-cols-2 gap-4">
+                            <div className="grid gap-4">
                                 {[['ai', 'AI로 대신할 업무', 'fa-robot', 'text-indigo-600'], ['human', '사람이 필요한 업무', 'fa-user', 'text-[#E53935]']].map(([k, label, icon, color]) => (
                                     <div key={k} className="bg-white rounded-2xl p-5 border border-gray-200">
                                         <p className={`font-black mb-3 ${color}`}><i className={`fa-solid ${icon} mr-1`}></i>{label} ({result.filter(r => r.kind === k).length})</p>
@@ -1176,14 +1446,14 @@
 
             return (
                 <div>
-                    <h1 className="text-3xl font-black mb-1">글로벌 인재 추천</h1>
+                    <h1 className="text-2xl font-black mb-1">글로벌 인재 추천</h1>
                     <p className="text-gray-500 mb-5 text-sm">미국·한국·일본을 비롯한 전 세계의 검증된 인재입니다. AI가 1차로 골랐고, <b>최종 판단은 담당자가 합니다.</b></p>
                     <div className="flex flex-wrap gap-2 mb-5">
                         {[null, ...roles].map(r => (
                             <button key={r || 'all'} onClick={() => setTalentFilter(r)} className={`px-3 py-1.5 rounded-full text-xs font-bold ${talentFilter === r ? 'bg-black text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>{r || '전체'}</button>
                         ))}
                     </div>
-                    <div className="grid md:grid-cols-2 gap-4">
+                    <div className="grid gap-4">
                         {list.map(t => {
                             const save = Math.round((1 - t.monthly / t.homeCost) * 100);
                             return (
@@ -1210,7 +1480,7 @@
                     <p className="text-[11px] text-gray-400 mt-4">시연용 가상 인물·금액입니다. 성공 수수료는 계약 체결 후 청구됩니다 (요금 미정).</p>
 
                     {target && (
-                        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 fade-in">
+                        <div className="absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4 fade-in">
                             <div className="bg-white rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
                                 <h3 className="font-black text-lg">{target.flag} {target.name} 채용 진행</h3>
                                 <div>
@@ -1251,7 +1521,7 @@
 
             if (hires.length === 0) return (
                 <div>
-                    <h1 className="text-3xl font-black mb-1">급여·관리</h1>
+                    <h1 className="text-2xl font-black mb-1">급여·관리</h1>
                     <p className="text-gray-500 mb-6 text-sm">채용한 인재의 계약·급여·근태를 한 곳에서 관리합니다.</p>
                     <div className="bg-white rounded-2xl p-8 border border-gray-200 text-center">
                         <p className="text-gray-400 mb-4">아직 채용한 인재가 없습니다.</p>
@@ -1262,7 +1532,7 @@
 
             return (
                 <div>
-                    <h1 className="text-3xl font-black mb-1">급여·관리</h1>
+                    <h1 className="text-2xl font-black mb-1">급여·관리</h1>
                     <p className="text-gray-500 mb-5 text-sm">급여는 CAREER-FIT이 직접 보관하지 않고, 제휴 결제·송금사를 통해 지급됩니다.</p>
                     <div className="grid grid-cols-3 gap-3 mb-6">
                         {[['관리 인원', `${hires.length}명`], ['월 급여 합계', usd(total)], ['월 관리 수수료', '요금 미정']].map(([k, v]) => (
